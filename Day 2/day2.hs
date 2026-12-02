@@ -13,8 +13,9 @@ main = do
   let progDist = sum $ zipWith dist ('r' : prog) (prog)
   putStrLn $ "Part 1: " ++ (show progDist)
 
-  let bestOrder = "rvbgyo" -- The optimal order for programs is fixed.
-  let inProg = filter (`elem` prog) bestOrder -- We can't guarantee every element is the program.
-  let groupDist = 6 * ((length prog) - (length inProg))
-  let nonGroupDist = sum $ zipWith dist ('r' : inProg) (inProg)
+  -- The ideal order for part 2 is fixed.
+  -- But, elements may be missing from the program.
+  let inProg = filter (`elem` prog) "rvbgyo"
+      groupDist = 6 * ((length prog) - (length inProg))
+      nonGroupDist = sum $ zipWith dist ('r' : inProg) (inProg)
   putStrLn $ "Part 2: " ++ (show (groupDist + nonGroupDist))
