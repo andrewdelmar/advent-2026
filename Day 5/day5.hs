@@ -2,7 +2,9 @@ import Data.Set qualified as Set
 import Numeric (showOct)
 
 replace these with text =
-  map (\a -> if a `elem` these then with else a) text
+  map (\c -> if c `elem` these then with else c) text
+
+parseButtons = Set.fromList . words . replace "[]" ' '
 
 press display [num] = read $ show display ++ [num]
 press display ('*' : num) = display * read num
@@ -10,8 +12,6 @@ press display ('/' : num) = display `div` read num
 press display [a, '-', '>', b] = read $ replace [a] b $ show display
 press display "oct" = read $ showOct display ""
 press display "bksp" = read $ '0' : (init $ show display)
-
-parseButtons = Set.fromList . words . replace "[]" ' '
 
 pushIter buttons displays =
   let pressForAll button =
