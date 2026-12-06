@@ -43,19 +43,16 @@ satisfiesDistEqn (targetX, targetY) (pinX, pinY) dist =
 -- Returns True if the given coordinates represent a node that's
 -- the correct distance from nodes 1 2 and 3.
 satisfiesAllDistEqns coords dists target =
-  let
-   in all (\(pin, dist) -> satisfiesDistEqn target pin dist) $ zip coords dists
+  all (\(pin, dist) -> satisfiesDistEqn target pin dist) $ zip coords dists
 
 main = do
   input <- readFile "input.txt"
-  let parsed = Map.fromList $ map parse $ lines input
-      lights = makeBiDir parsed
+  let lights = makeBiDir $ Map.fromList $ map parse $ lines input
       peeled = peelToCenter lights
   putStrLn $ "Part1: " ++ (show peeled)
 
-  let pinned = [1, 2, 3]
-      coords = [(47, 30), (29, 59), (56, 35)]
-      dists = [distTo (Set.singleton t) 2026 lights | t <- pinned]
+  let coords = [(47, 30), (29, 59), (56, 35)]
+      dists = [distTo (Set.singleton t) 2026 lights | t <- [1, 2, 3]]
       targetCoords = [(x, y) | x <- [-100 .. 100], y <- [-100 .. 100]]
       validTarget = find (satisfiesAllDistEqns coords dists) targetCoords
   putStrLn $ "Part2: " ++ (show validTarget)
