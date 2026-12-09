@@ -39,7 +39,7 @@ removeZeroTerms r = Row (Map.filter (/= 0) (terms r)) (value r)
 -- A system of linear equations.
 data System v = System (Set.Set (Row v))
 
--- A system of linear equations in row echalon form.
+-- A system of linear equations in row echelon form.
 data REForm v = REForm (Map.Map String (Row v))
 
 -- Find a row lead by term to use as a pivot and scale it so that term is 1.
@@ -78,7 +78,7 @@ pivotAll system@(System rows) reForm
 -- Pivot every term in a System of equations until it's in REForm.
 makeREF system = pivotAll system (REForm Map.empty)
 
--- Return a row in reduced row echalon form.
+-- Return a row in reduced row echelon form.
 reduceRow row refRows
   | (_ : (nextTerm, mul) : _) <- Map.toList (terms row) =
       let nextTermRow = refRows Map.! nextTerm
