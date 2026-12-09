@@ -6,5 +6,7 @@ main = do
   let nums = map read $ lines $ input
       grouped = group $ sort nums
       byLen = mapMaybe listToMaybe $ sortOn length grouped
-  putStrLn $ "Part1: " ++ (show $ product $ take 3 $ reverse byLen)
-  putStrLn $ "Part2: " ++ (show $ product $ take 3 byLen)
+      top = product $ take 3 $ reverse byLen
+      bottom = product $ take 3 byLen
+  putStrLn $ "Part1: " ++ (show $ top)
+  putStrLn $ "Part2: " ++ (show $ bottom)

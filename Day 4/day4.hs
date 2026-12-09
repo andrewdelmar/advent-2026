@@ -8,7 +8,7 @@ validProg (b : bs) (i : is)
   | i == b = validProg bs (is ++ [i])
   | otherwise = False
 
-biggestProg barcode =
+smallestValidProg barcode =
   let progs = [replicate s '?' | s <- [1 ..]]
       i = findIndex (validProg barcode) progs
    in fromJust i + 1
@@ -16,9 +16,9 @@ biggestProg barcode =
 main = do
   input <- readFile "input.txt"
   let codes = lines input
-      cost = map biggestProg codes
+      cost = map smallestValidProg codes
   putStrLn $ "Part 1: " ++ (show $ sum cost)
 
   let bigCode = concat codes
-      bigCost = biggestProg bigCode
+      bigCost = smallestValidProg bigCode
   putStrLn $ "Part 2: " ++ (show bigCost)

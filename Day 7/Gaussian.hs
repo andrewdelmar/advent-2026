@@ -1,4 +1,11 @@
-module Gaussian where
+module Gaussian
+  ( Gaussable (..),
+    Row (..),
+    System (..),
+    makeREF,
+    solveFor,
+  )
+where
 
 import Data.Foldable (find)
 import Data.Map qualified as Map
@@ -7,65 +14,81 @@ import Data.Set qualified as Set
 
 -- A value that can be used in gaussian elimination.
 class (Ord a, Eq a) => Gaussable a where
-  gadd, gsub :: a -> a -> a
-  gsub a b = gadd a (gneg b)
-  gneg :: a -> a
-  gmuls, gdivs :: a -> Rational -> a
-  gdivs a s = gmuls a (1 / s)
+  -- Addition and subtraction.
+  (~+), (~-) :: a -> a -> a
+  a ~- b = a ~+ (negateg b)
 
+  -- Negation.
+  negateg :: a -> a
+
+  -- Scalar multiplication and division.
+  (~*), (~/) :: a -> Rational -> a
+  a ~/ s = a ~* (1 / s)
+
+-- A single row in a system of linear equations.
 data Row g = Row {terms :: Map.Map String Rational, value :: g}
   deriving (Ord, Eq)
 
 instance (Gaussable v) => Gaussable (Row v) where
-  gadd a b = removeZeroTerms $ Row (Map.unionWith (+) (terms a) (terms b)) (value a `gadd` value b)
-  gneg r = Row (Map.map negate $ terms r) (gneg $ value r)
-  gmuls r s = Row (Map.map (* s) (terms r)) (value r `gmuls` s)
+  a ~+ b = removeZeroTerms $ Row (Map.unionWith (+) (terms a) (terms b)) (value a ~+ value b)
+  negateg r = Row (Map.map negate $ terms r) (negateg $ value r)
+  r ~* s = Row (Map.map (* s) (terms r)) (value r ~* s)
 
 removeZeroTerms r = Row (Map.filter (/= 0) (terms r)) (value r)
 
-termNames r = Map.keysSet $ terms r
+-- A system of linear equations.
+data System v = System (Set.Set (Row v))
 
-containsTerm term r = Map.member term (terms r)
+-- A system of linear equations in row echalon form.
+data REForm v = REForm (Map.Map String (Row v))
 
-normalizeTerm term r =
-  let mul = (terms r) Map.! term
-   in r `gdivs` mul
+-- Find a row lead by term to use as a pivot and scale it so that term is 1.
+normalizedPivotRow rows term =
+  let containsTerm = Map.member term . terms
+      row = fromJust $ find containsTerm rows
+   in row ~/ ((terms row) Map.! term)
 
+-- Remove term from this row if it exists by subtracting the pivot row.
 removeTermWithPivot term pivot row
-  | Just mul <- termLookup = row `gsub` (pivot `gmuls` mul)
+  | Just mul <- termLookup = row ~- (pivot ~* mul)
   | otherwise = row
   where
     termLookup = Map.lookup term $ terms row
 
-data System v = System {remaining :: Set.Set (Row v), inREF :: Map.Map String (Row v)}
-
-findPivotRow rows term = normalizeTerm term $ fromJust $ find (containsTerm term) rows
-
-pivot system term =
-  let pivot = findPivotRow (remaining system) term
-      withoutPivotTerm = Set.map (removeTermWithPivot term pivot) (remaining system)
+-- Take a term from a System of equations and eliminate it.
+-- Place a normalized pivot row led with that term in REForm.
+pivot (System rows) (REForm refRows) term =
+  let pivot = normalizedPivotRow rows term
+      withoutPivotTerm = Set.map (removeTermWithPivot term pivot) rows
       hasTerms r = not $ Map.null $ terms r
       newRemaining = Set.filter hasTerms withoutPivotTerm
-      newInREF = Map.insert term pivot (inREF system)
-   in System newRemaining newInREF
+      newREFRows = Map.insert term pivot refRows
+   in (System newRemaining, REForm newREFRows)
 
-makeREF system
-  | Just term <- nextRemainingTerm = makeREF (pivot system term)
-  | otherwise = system
+-- Pivot every term in a System of equations to fill a REForm.
+pivotAll system@(System rows) reForm
+  | Just term <- nextRemainingTerm =
+      let (newSystem, newREForm) = pivot system reForm term
+       in pivotAll newSystem newREForm
+  | otherwise = reForm
   where
-    remainingTerms = Set.unions $ Set.map termNames (remaining system)
-    nextRemainingTerm = Set.lookupMin $ remainingTerms
+    minTermName row = fst $ Map.findMin $ terms row
+    nextRemainingTerm = Set.lookupMin $ Set.map minTermName rows
 
-reduceRow term row refRows
-  | Just (nextTerm, mul) <- nextOtherTerm =
-      let newRow = row `gsub` ((refRows Map.! nextTerm) `gmuls` mul)
-       in reduceRow term newRow refRows
+-- Pivot every term in a System of equations until it's in REForm.
+makeREF system = pivotAll system (REForm Map.empty)
+
+-- Return a row in reduced row echalon form.
+reduceRow row refRows
+  | (_ : (nextTerm, mul) : _) <- Map.toList (terms row) =
+      let nextTermRow = refRows Map.! nextTerm
+          newRow = row ~- (nextTermRow ~* mul)
+       in reduceRow newRow refRows
   | otherwise = row
-  where
-    nextOtherTerm = Map.lookupMin $ Map.delete term (terms row)
 
+-- Find a solution for a term in a System of equations.
 solveFor term system =
-  let refRows = inREF (makeREF system)
-      reducedRow = reduceRow term (refRows Map.! term) refRows
-      (_, mul) = Map.findMin $ terms reducedRow
-   in (value reducedRow) `gdivs` mul
+  let REForm refRows = makeREF system
+      rrefRow = reduceRow (refRows Map.! term) refRows
+      (_, mul) = Map.findMin $ terms rrefRow
+   in (value rrefRow) ~/ mul

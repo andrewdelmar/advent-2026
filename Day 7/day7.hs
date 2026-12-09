@@ -10,9 +10,9 @@ data Coord = Coord {x :: Rational, y :: Rational}
   deriving (Ord, Eq)
 
 instance Gaussable Coord where
-  gadd a b = Coord (x a + x b) (y a + y b)
-  gneg c = Coord (-x c) (-y c)
-  gmuls c s = Coord (x c * s) (y c * s)
+  a ~+ b = Coord (x a + x b) (y a + y b)
+  negateg c = Coord (-x c) (-y c)
+  c ~* s = Coord (x c * s) (y c * s)
 
 instance Show Coord where
   show c = show (round $ x c) ++ "," ++ show (round $ y c)
@@ -22,19 +22,16 @@ parseCoord c = Coord (ai % 1) (bi % 1)
     [a, b] = splitOn "," $ filter (/= '+') c
     (ai, bi) = (read a, read b)
 
-parseRow line =
-  let (node : parts) = words line
-   in case parts of
-        ["is", "at", coord] -> Row (Map.singleton node (1)) (parseCoord coord)
-        ["is", offset, "from", other] ->
-          Row (Map.fromList [(node, 1), (other, -1)]) (parseCoord offset)
-        ["is", "between", a, "and", b] ->
-          Row (Map.fromList [(node, 1), (a, -1 % 2), (b, -1 % 2)]) (Coord 0 0)
+parseRow line = case words line of
+  [node, "is", "at", coord] -> Row (Map.singleton node (1)) (parseCoord coord)
+  [node, "is", offset, "from", other] ->
+    Row (Map.fromList [(node, 1), (other, -1)]) (parseCoord offset)
+  [node, "is", "between", a, "and", b] ->
+    Row (Map.fromList [(node, 1), (a, -1 % 2), (b, -1 % 2)]) (Coord 0 0)
 
 main = do
   input <- readFile "input.txt"
   let rows = Set.fromList $ map parseRow $ lines input
-      system = System rows Map.empty
-      ref = makeREF system
-  putStrLn $ "Part1: " ++ (show $ solveFor "SHOVEL" ref)
-  putStrLn $ "Part2: " ++ (show $ solveFor "X" ref)
+      system = System rows
+  putStrLn $ "Part1: " ++ (show $ solveFor "SHOVEL" system)
+  putStrLn $ "Part2: " ++ (show $ solveFor "X" system)
