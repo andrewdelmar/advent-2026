@@ -13,9 +13,8 @@ tilesWhere pred board = [(x, y) | (l, y) <- zip board [0 ..], (c, x) <- zip l [0
 data SearchState a = SearchState Integer a
   deriving (Eq, Ord)
 
--- A* with a functions to supply neighbors, heuristics and test for goal conditions for a given tile.
+-- A* with functions to supply neighbors, heuristics and test for goal conditions for a given tile.
 -- It returns a map of costs to traversed tiles.
-aStarFrom :: (Ord a) => (a -> Set.Set a) -> (a -> Integer) -> (a -> Bool) -> a -> Map.Map a Integer
 aStarFrom nf hf gf start =
   aStar (Set.singleton $ SearchState (hf start) start) Map.empty nf hf gf
 
@@ -38,6 +37,7 @@ costMap board =
   let shelters = tilesWhere (== 'S') board
       valid = Set.fromList $ tilesWhere (/= '#') board
       neighbors coord = Set.filter (`elem` valid) $ Set.map (addCoord coord) dirs
+      -- Just traverse everything with an impossible goal.
       costFromShelter s = aStarFrom neighbors (\_ -> 0) (\_ -> False) s
    in Map.unions $ map costFromShelter shelters
 
