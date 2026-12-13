@@ -8,36 +8,30 @@ addCoord (ax, ay) (bx, by) = (ax + bx, ay + by)
 
 tilesWhere pred board = [(x, y) | (l, y) <- zip board [0 ..], (c, x) <- zip l [0 ..], pred c]
 
--- Helper that should contain a (cost + heuristic) and node for A*.
--- This is intended to be used in a set, where Ord can let it act as a priority queue based on cost.
-data SearchState a = SearchState Integer a
-  deriving (Eq, Ord)
-
--- A* with functions to supply neighbors, heuristics and test for goal conditions for a given tile.
--- It returns a map of costs to traversed tiles.
+-- A* with functions to supply neighbors, heuristics and test for goal conditions for a given state.
+-- It returns a map of costs to traversed states.
 aStarFrom nf hf gf start =
-  aStar (Set.singleton $ SearchState (hf start) start) Map.empty nf hf gf
-
-aStar toVisit minCosts nf hf gf
-  | Set.null toVisit = minCosts
-  | gf currState = nextMinCosts
-  | currCost >= minCost = aStar currToVisit minCosts nf hf gf
-  | otherwise = aStar nextToVisit nextMinCosts nf hf gf
-  where
-    Just (SearchState currCostAndH currState, currToVisit) = Set.minView toVisit
-    currCost = currCostAndH - hf currState
-    minCost = Map.findWithDefault (currCost + 1) currState minCosts
-    nextMinCosts = Map.insert currState currCost minCosts
-    currNeighbors = nf currState
-    makeNeighborState n = SearchState (currCost + hf n + 1) n
-    neighborStates = Set.map makeNeighborState currNeighbors
-    nextToVisit = currToVisit `Set.union` neighborStates
+  let go toVisit minCosts nf hf gf
+        | Set.null toVisit = minCosts
+        | gf currState = nextMinCosts
+        | currCost >= minCost = go currToVisit minCosts nf hf gf
+        | otherwise = go nextToVisit nextMinCosts nf hf gf
+        where
+          Just ((currCostAndH, currState), currToVisit) = Set.minView toVisit
+          currCost = currCostAndH - hf currState
+          minCost = Map.findWithDefault (currCost + 1) currState minCosts
+          nextMinCosts = Map.insert currState currCost minCosts
+          currNeighbors = nf currState
+          makeNeighborState n = (currCost + hf n + 1, n)
+          neighborStates = Set.map makeNeighborState currNeighbors
+          nextToVisit = currToVisit `Set.union` neighborStates
+   in go (Set.singleton (hf start, start)) Map.empty nf hf gf
 
 costMap board =
   let shelters = tilesWhere (== 'S') board
       valid = Set.fromList $ tilesWhere (/= '#') board
       neighbors coord = Set.filter (`elem` valid) $ Set.map (addCoord coord) dirs
-      -- Just traverse everything with an impossible goal.
+      -- Set an impossible goal to force traversal of every tile.
       costFromShelter s = aStarFrom neighbors (\_ -> 0) (\_ -> False) s
    in Map.unions $ map costFromShelter shelters
 
@@ -52,7 +46,7 @@ sharedCost board =
       valid = Set.fromList $ tilesWhere (/= '#') board
       neighbors coords = Set.filter (/= coords) $ Set.map (tryMoveAll valid coords) dirs
       costs = costMap board
-      heuristic coords = toInteger $ maximum $ map (costs Map.!) coords
+      heuristic coords = maximum $ map (costs Map.!) coords
       shelters = Set.fromList $ tilesWhere (== 'S') board
       goal coords = all (`elem` shelters) coords
       scosts = aStarFrom neighbors heuristic goal robots

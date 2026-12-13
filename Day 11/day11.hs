@@ -24,15 +24,15 @@ parseBoundCond ["if", "acc", "<", num] = ((< Def split), Def split) where split 
 parseBoundCond ["if", "acc", ">", num] = ((> Def split), Def split) where split = (read num) + 1
 parseBoundCond [] = (\_ -> True, PosInf)
 
-addToBound ((Def r), d) num = (Def (r + num), d)
-addToBound (inf, d) num = (inf, d)
-
-subBoundFrom _ (NegInf, d) = (PosInf, -d)
-subBoundFrom num ((Def r), d) = (Def (num - r + 1), -d)
-subBoundFrom _ (PosInf, d) = (NegInf, -d)
-
-parseBoundAction ["acc", "+", num] = (`addToBound` (read num))
-parseBoundAction [num, "-", "acc"] = ((read num) `subBoundFrom`)
+parseBoundAction ["acc", "+", num] = (`addB` (read num))
+  where
+    ((Def r), d) `addB` num = (Def (r + num), d)
+    (inf, d) `addB` num = (inf, d)
+parseBoundAction [num, "-", "acc"] = ((read num) `subB`)
+  where
+    _ `subB` (NegInf, d) = (PosInf, -d)
+    num `subB` ((Def r), d) = (Def (num - r + 1), -d)
+    _ `subB` (PosInf, d) = (NegInf, -d)
 
 addUnion = Map.unionWith (+)
 
@@ -49,8 +49,9 @@ parseBoundInst line bounds =
    in Map.filter (/= 0) (addMap action inCond `addUnion` outCond)
 
 repairAt split bounds =
-  let amount = residualDepth bounds
-   in Map.singleton split (-amount) `addUnion` bounds
+  Map.singleton split (-amount) `addUnion` bounds
+  where
+    amount = residualDepth bounds
 
 residualDepth = Map.foldl (+) 0
 
